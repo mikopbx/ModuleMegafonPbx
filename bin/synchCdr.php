@@ -92,12 +92,13 @@ if ($reconcile) {
 } else {
     $startTime = $settings->offset;
     // gap — сдвиг часового пояса между ВАТС и PBX (в часах). Окно start
-    // расширяем назад на gap часов, чтобы перекрыть сдвинутые времена.
-    // Прежняя ветка с удвоением модуля для отрицательного gap была
-    // НЕДОСТИЖИМА: strpos("-3", '-') === 0 — falsy, поэтому управление всегда
-    // шло в else. Удалена как мёртвый код; реальное поведение не меняется.
-    $gap = str_replace('+', '-', $settings->gap);
-    $startTime = (new DateTime($startTime))->modify($gap.' hour')->format('Ymd\THis\Z');
+    // ВСЕГДА расширяем назад на |gap| часов, чтобы перекрыть сдвинутые времена.
+    // Знак gap значим только для времён записей (см. modify($settings->gap)
+    // ниже), но не для окна. Прежний str_replace('+','-') сдвигал окно назад
+    // лишь при записи "+5"; при "5" или "-3" start уходил в будущее
+    // (start > end → 400 "Invalid parameters: start") и sync залипал.
+    $gapHours = abs((int)$settings->gap);
+    $startTime = (new DateTime($startTime))->modify("-{$gapHours} hour")->format('Ymd\THis\Z');
 }
 
 $logger->writeInfo(sprintf(
